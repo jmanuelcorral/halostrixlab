@@ -22,6 +22,11 @@ at 20:00) updates the system and reboots without touching Docker images. These a
 dated documentation entries, not monitoring; they do not overwrite the historical
 chronology.
 
+**December 4–7, 2026 update.** The
+[Gufo deployment](gufo-qwen4-inkling-deployment.md) verified the joint Qwen4 and
+Inkling preload with 96 GiB GTT. code-fim serves autocomplete on CPU.
+Halogen is available through manual Halo Control activation.
+
 ## Public material
 
 - Bilingual READMEs, Spanish technical reports and English operational guides.

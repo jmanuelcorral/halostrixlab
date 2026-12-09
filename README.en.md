@@ -50,6 +50,9 @@ SSE incident, and it is not a permanent health claim.
   November 9, 2026: Qwen3.8-Flash-Next with vision, NPU-hosted models, 128k context,
   eight slots and llama-swap gateway v271. Gufo and Laya were retired from the
   gateway and panel; their history remains in the documentation.
+- [December deployment: Gufo, Qwen4, Inkling and code-fim](docs/en/gufo-qwen4-inkling-deployment.md):
+  dual GPU preload with 96 GiB GTT, CPU autocomplete, manual Halogen activation
+  and an eight-request concurrent test.
 - [Weekly maintenance and rollback](docs/en/weekly-maintenance.md): system update
   and reboot on Sundays at 20:00, with a prior snapshot and ntfy notices.
   Docker images are not updated.
@@ -168,10 +171,9 @@ This dated deployment does not overwrite the earlier Lemonade baseline.
 **0.20.0** (checkpoint `qwen38-flash-next-v2.hgn`, vision and four NPU-hosted
 models, including `qwen3.5-2b` for suggestions since November 19) behind llama-swap v271, with 8 slots over a KV pool of 1,048,576
 positions. Details, digests and rollback are in the
-[Halogen 0.20.0 validation](docs/en/validation-halogen-0.20.md). Gufo and Laya
-are no longer part of the gateway or panel. Since November 19 the gateway
-preloads Halogen at startup instead of waiting for the first request. These are dated documentation
-records, not a live health check.
+[Halogen 0.20.0 validation](docs/en/validation-halogen-0.20.md). Gufo and Laya were removed in November, and Halogen was preloaded starting November 19.
+
+**December 2026 deployment.** [Gufo returns with Qwen4 and Inkling](docs/en/gufo-qwen4-inkling-deployment.md) as a dual preload. Halogen is activated manually from Halo Control.
 
 ## Training: Docker/ROCm workspaces
 

@@ -1,6 +1,7 @@
 # Inferencia: Cockpit + llama-swap + runtimes Docker
 
 [English](README.en.md) |
+[Despliegue de diciembre en el Halo](../../docs/despliegue-gufo-qwen4-inkling.md) |
 [Investigación y arquitectura](../../docs/investigacion-docker-toolboxes-halogen.md) |
 [Proyecto](../../README.md) |
 Laya CPU concurrente con Halogen |
@@ -9,7 +10,7 @@ Gufo Qwen3.8-27B: prueba real |
 [Winnow-12B con Ollaya CPU](OLLAYA.md) |
 [Retrato profesional desde tu foto](PORTRAIT.md)
 
-**Estado fechado 2026-09-17:** [despliegue y pruebas en el Halo](../../docs/despliegue-halogen-128k.md)
+**Estado histórico 2026-09-17:** [despliegue y pruebas en el Halo](../../docs/despliegue-halogen-128k.md)
 completados para Halogen W4B Quality 128K, servido por llama-swap como servicio
 de usuario. Lemonade quedó deshabilitado; Coder Vulkan se probó y se retiró
 del catálogo activo sin borrar pesos. Cold boot, soak y paralelismo siguen

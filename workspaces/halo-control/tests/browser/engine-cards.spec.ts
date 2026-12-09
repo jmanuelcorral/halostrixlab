@@ -5,6 +5,7 @@ async function fixture(page: Page, theme = 'light') {
   await page.addInitScript(({theme}) => {
     localStorage.setItem('shell:style', theme);
     (window as any).engineState = {services: {gateway: 'active', comfyui: 'inactive', unsloth: 'active', llamafactory: 'failed'}, halogen: 'unloaded', gateway_health: true, comfyui_health: false, unsloth: {available: true, state: 'paused', health: false}, llamafactory: {available: true, state: 'stopped', health: false}};
+    Object.assign((window as any).engineState, {jobs: [], errors: [], ssh_hosts: []});
     (window as any).engineState.catalog = {available: true, global_slots: 4, reason: '', models: [{id: 'halogen', alias: 'flash-halogen', name: 'Qwen3.8-Flash-Next', engine: 'Halogen', device: 'GPU', context: 131072, slots: 4, output: 8192, weights_bytes: 66687678432, parameters_b: null, quantization: 'HGN', note: 'Pool KV compartido.', kv_pool: 524288}]};
     (window as any).cockpit = {spawn: async (args: string[]) => JSON.stringify(args[2] === 'history' ? [] : args[2] === 'logs' ? {text: 'Shared gateway log fixture'} : (window as any).engineState)};
   }, {theme});
@@ -37,11 +38,45 @@ for (const action of ['load', 'unload']) {
 
 test('Halogen catalog refuses an inactive gateway', async ({page}) => {
   await fixture(page);
+  await page.evaluate(() => {(window as any).engineState.unsloth.state = 'stopped';});
   const catalog = page.getByRole('region', {name: 'Catálogo de modelos'});
   await expect(catalog.getByRole('button', {name: 'Cargar Halogen', exact: true})).toBeEnabled({timeout: 10000});
   await page.evaluate(() => {(window as any).engineState.services.gateway = 'inactive';});
   await expect(catalog.getByText('Arranca primero el gateway compartido.')).toBeVisible({timeout: 10000});
   await expect(catalog.getByRole('button', {name: 'Cargar Halogen', exact: true})).toBeDisabled();
+});
+
+test('new models show independent residence and dispatch supervised actions', async ({page}) => {
+  await fixture(page);
+  await page.evaluate(() => {
+    const state = (window as any).engineState;
+    state.unsloth.state = 'stopped';
+    const sample = state.catalog.models[0];
+    state.catalog.models.push(
+      {...sample, id: 'gufo-qwen4', alias: 'gufo-qwen4', name: 'Qwen4-35B-A3B', state: 'ready'},
+      {...sample, id: 'gufo-inkling', alias: 'gufo-inkling', name: 'Inkling 2 Mini', state: 'unloaded'},
+      {...sample, id: 'code-fim', alias: 'code-fim', name: 'Qwen2.5-Coder-0.5B Base', device: 'CPU', state: 'ready'},
+    );
+    (window as any).submitted = [];
+    const original = window.cockpit!.spawn;
+    window.cockpit!.spawn = ((args: string[]) => {
+      if (args[2] === 'submit') {
+        (window as any).submitted.push(args[3]);
+        return Promise.resolve(JSON.stringify({job: 'catalog-fixture'}));
+      }
+      return original(args);
+    }) as typeof original;
+  });
+  const qwen = page.getByRole('article', {name: 'Modelo gufo-qwen4'});
+  const inkling = page.getByRole('article', {name: 'Modelo gufo-inkling'});
+  const fim = page.getByRole('article', {name: 'Modelo code-fim'});
+  await expect(qwen).toBeVisible({timeout: 10000});
+  await expect(qwen.getByRole('button', {name: 'Cargar Qwen4', exact: true})).toBeDisabled();
+  await expect(qwen.getByRole('button', {name: 'Descargar Qwen4'})).toBeEnabled();
+  await expect(inkling.getByRole('button', {name: 'Descargar Inkling'})).toBeDisabled();
+  await expect(fim).toContainText('CPU');
+  await fim.getByRole('button', {name: 'Descargar code-fim'}).click();
+  expect(await page.evaluate(() => (window as any).submitted)).toEqual(['catalog-code-fim-unload']);
 });
 
 test('catalog lists only Halogen and keeps disk and memory distinct', async ({page}) => {

@@ -10,6 +10,10 @@ Las direcciones, usuarios y rutas privadas se sustituyen por placeholders
 (`<GATEWAY>`, `<DATA>`). Los números son mediciones de esa sesión; no son un
 benchmark publicado ni un compromiso de rendimiento.
 
+En diciembre cambió el modo de arranque. Consulta el
+[despliegue de Gufo](despliegue-gufo-qwen4-inkling.md) para la precarga conjunta
+de Qwen4 e Inkling y la carga manual de Halogen.
+
 ## 1. Resumen
 
 | Punto | Resultado |

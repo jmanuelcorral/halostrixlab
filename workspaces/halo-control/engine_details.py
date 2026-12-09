@@ -59,6 +59,8 @@ def gateway_source(control):
     gateway = document(GATEWAY)
     model = gateway['models'][control.config()['model']]
     command = shlex.split(model['cmd'])
+    if command[-1:] == ['--manual']:
+        command.pop()
     if len(command) != 8 or command[:3] != ['/usr/bin/python3', str(runtime.ROOT / 'runtime.py'), 'start'] or command[3] != control.config()['model'] or command[4] != '--config' or command[6] != '--port':
         raise ValueError('El comando activo no coincide con el runtime revisado')
     path = Path(command[5])

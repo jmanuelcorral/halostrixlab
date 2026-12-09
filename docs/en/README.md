@@ -78,6 +78,8 @@ permanent health claim.
 19. [Winnow and Ollaya](winnow-ollaya-research.md): initial research and subsequent
     [authorized CPU deployment](../../workspaces/inference/OLLAYA.en.md), with real
     typed-decision and Halogen/Laya coexistence checks in the existing llama-swap.
+20. [December Gufo deployment](gufo-qwen4-inkling-deployment.md): Qwen4 and Inkling
+    together, CPU autocomplete, manual Halogen, GTT and verification.
 
 ## Coverage of the historical sources
 

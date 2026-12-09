@@ -31,35 +31,23 @@ The inference workspace uses `python3 -m unittest discover -s scripts/tests
 binary in ignored `workspaces/inference/data/bin/llama-swap` against a synthetic
 loopback backend; they do not validate GPU inference. All workspace credentials,
 installed tools and generated configuration belong under its ignored `data/`.
-Laya CPU shares the existing llama-swap gateway with Halogen; backend 18181 is
-loopback only. The temporary proxy on 18081 and halo-laya.service are retired.
-Use a non-exclusive persistent CPU group, preserve GPU routing and credentials,
-and allow GPU slots plus CPU concurrency. Gateway stops unload both models.
-Use `python3 -m unittest discover -s scripts/tests -p test_inference_laya.py -v`.
-Keep pinned source, weights, image ID and evidence in `data/laya/`.
-No decision-to-Halogen pipeline is implemented; clients compose them elsewhere.
-Laya test procedures live in `docs/pruebas-laya.md` and `docs/en/laya-testing.md`:
-separate synthetic suites, live typed API checks and optional lifecycle/GPU work.
-Use the existing panel client to resolve private origins without printing secrets;
-never read real environment files for documentation or restart engines just to
-refresh dated evidence. Four service stacks are separate from three catalog models;
-only the original five engine/settings adapters have editors. Catalog selections
-allow one GPU model plus Laya CPU, never Halogen plus Gufo. Preflight fails closed
-for busy gateway/other stacks; partial load failures may retain a loaded model.
-Context/slots follow active profiles; disk weights are not RAM/GPU estimates.
+The December deployment is documented in `docs/despliegue-gufo-qwen4-inkling.md`
+and `docs/en/gufo-qwen4-inkling-deployment.md`. This replaces the retired
+Qwen3.8-27B Gufo and Laya profiles. The Halo preloads Qwen4 at 256K × 6 and
+Inkling at 128K × 2 in a shared Gufo GPU group. Both use the shared GPU lease
+and loopback `/ready`. Both run pinned Gufo 0.41.0 with DFlash2 and pass their pinned `mmproj-BF16.gguf` with `--mmproj`;
+without it Gufo rejects image input. Halogen uses an exclusive GPU lease and a single-use,
+boot-bound local permit issued through Halo Control. API requests must never
+load it or evict Gufo while it is unloaded. Keep its NPU peers tied to Halogen.
+Keep `code-fim` in the persistent CPU-only group, on demand via `/infill`.
+The global gateway limit covers 6 + 2 + 1 requests. The observed 96 GiB GTT
+comes from `ttm.pages_limit=25165824` at 4 KiB per page. Restore single-GPU
+residency before lowering GTT. Short concurrent tests do not fill all contexts.
+Use the existing panel client to resolve private origins without printing secrets.
+The four service stacks and four managed model profiles are distinct.
 Use `python3 -m unittest discover -s workspaces/halo-control/tests -p test_model_catalog.py -v`.
-Gateway edits require reviewed active config, drained requests, stopped gateway,
-settings lease, validation and backup. Do not recreate a parallel proxy.
-Gufo Qwen3.8-27B uses the existing exclusive GPU group, not Laya's CPU group.
-Use `python3 -m unittest discover -s scripts/tests -p test_inference_gufo.py -v`.
-Its pinned target/drafter, profile and evidence stay in `data/gufo/`; setup and
-trial limits are in `workspaces/inference/GUFO.md` and `GUFO.en.md`. Use `/ready`
-for Gufo readiness, not process-only `/health`. GPU switches may take over a minute.
-Gufo defaults to 131072 context per session and at most two slots. Halo Control's
-catalog uses supervised gufo-load/gufo-unload actions; unload retains the alias.
-Native llama-swap v255 UI Load hits backend `/`, which Gufo returns as 404; use
-`/ready` through the catalog adapter. Upgrade immutable profiles only while the
-existing gateway is stopped, preserving old profiles and validating the pointer.
+Gateway edits require reviewed active configuration, drained requests, a stopped
+gateway, the settings lease, validation and backup. Keep one llama-swap gateway.
 Professional portrait workflows use Qwen Image Edit 2511 and its matching Edit
 Lightning LoRA, not Image 2512. `portrait_workflow.py` installs a non-overwriting
 single-photo workflow plus separate `--references 2` and `--references 3` variants;

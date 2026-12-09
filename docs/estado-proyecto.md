@@ -24,6 +24,11 @@ se retiraron del gateway y del panel. El [mantenimiento semanal](mantenimiento-s
 Estas entradas son documentación fechada, no monitorización; no sobrescriben la
 cronología histórica.
 
+**Actualización del 4 al 7 de diciembre de 2026.** El
+[despliegue de Gufo](despliegue-gufo-qwen4-inkling.md) verificó la precarga
+conjunta de Qwen4 e Inkling con 96 GiB de GTT. code-fim se sirve en CPU.
+Halogen queda disponible con carga manual desde Halo Control.
+
 ## Inventario público disponible
 
 - README bilingüe, documentos técnicos en español y guías operativas en inglés.

@@ -12,6 +12,9 @@ are measurements from that session, not a published benchmark or a performance
 commitment. The full report, with commands and log lines, is in the
 [Spanish report](../validacion-halogen-0.20.md).
 
+Startup behavior changed in December. See the [Gufo deployment](gufo-qwen4-inkling-deployment.md)
+for the Qwen4 and Inkling preload and manual Halogen activation.
+
 ## Summary
 
 | Item | Result |

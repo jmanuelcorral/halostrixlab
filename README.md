@@ -51,6 +51,9 @@ incidente SSE, y no es una comprobacion de salud permanente.
   noviembre de 2026: Qwen3.8-Flash-Next con visión, modelos en NPU, contexto de 128k,
   ocho slots y gateway llama-swap v271. Gufo y Laya se retiraron del gateway y del
   panel; su historia se conserva en los documentos.
+- [Despliegue de diciembre: Gufo, Qwen4, Inkling y code-fim](docs/despliegue-gufo-qwen4-inkling.md):
+  precarga GPU conjunta con 96 GiB de GTT, autocompletado en CPU, Halogen manual
+  y pruebas con ocho peticiones concurrentes.
 - [Mantenimiento semanal y rollback](docs/mantenimiento-semanal-halo.md): actualización
   del sistema y reinicio los domingos a las 20:00, con snapshot previo y avisos por ntfy.
   Las imágenes de Docker no se actualizan.
@@ -174,10 +177,9 @@ historico ni instala automaticamente esa configuracion al clonar el repo.
 version **0.20.0** (checkpoint `qwen38-flash-next-v2.hgn`, visión y cuatro modelos
 en NPU, entre ellos `qwen3.5-2b` para sugerencias desde el 19 de noviembre), con gateway llama-swap v271 y 8 slots sobre un pool KV de 1 048 576
 posiciones. Los detalles, digests y rollback están en la
-[validación de Halogen 0.20.0](docs/validacion-halogen-0.20.md). Gufo y Laya ya
-no forman parte del gateway ni del panel. Desde el 19 de noviembre el gateway
-precarga Halogen al arrancar, sin esperar a la primera petición. Estos datos son documentación fechada,
-no una comprobación de salud en vivo.
+[validación de Halogen 0.20.0](docs/validacion-halogen-0.20.md). En noviembre se retiraron Gufo y Laya y se precargó Halogen a partir del día 19.
+
+**Despliegue de diciembre de 2026.** [Gufo vuelve con Qwen4 e Inkling](docs/despliegue-gufo-qwen4-inkling.md) como precarga conjunta. Halogen se activa manualmente desde Halo Control.
 
 ## Entrenamiento: workspaces Docker/ROCm
 
