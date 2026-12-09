@@ -1,4 +1,5 @@
 import argparse
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -14,6 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 LABEL = "io.halostrix.inference"
+BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 KINDS = {"llamacpp-vulkan", "llamacpp-rocm", "vllm", "halogen"}
 
 
@@ -43,6 +45,34 @@ def write_private(path, content):
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w") as stream:
         stream.write(content)
+
+
+def halogen_permit_path():
+    return DATA / "halogen-start.permit"
+
+
+@contextmanager
+def permit_halogen_start():
+    permit = halogen_permit_path()
+    permit.unlink(missing_ok=True)
+    write_private(permit, f"{BOOT_ID.read_text().strip()} {time.monotonic() + 30}")
+    try:
+        yield
+    finally:
+        permit.unlink(missing_ok=True)
+
+
+def consume_halogen_permit():
+    permit = halogen_permit_path()
+    try:
+        content = private_file(permit).read_text()
+        permit.unlink()
+        boot_id, deadline = content.split()
+        valid = boot_id == BOOT_ID.read_text().strip() and 0 < float(deadline) - time.monotonic() <= 30
+    except (OSError, ValueError):
+        valid = False
+    if not valid:
+        raise ValueError("Halogen requires manual activation in Halo Control")
 
 
 def checked_mount(value, must_exist=True):
@@ -164,6 +194,35 @@ def devices(kind, npu=False):
     return paths
 
 
+def code_fim_cpu_pid():
+    fields = (
+        ".State.Pid", '(index .Config.Labels "io.halostrix.role")',
+        ".Config.Image", ".Path", ".Args", ".HostConfig.Privileged",
+        ".HostConfig.Devices", ".HostConfig.DeviceRequests", ".HostConfig.DeviceCgroupRules",
+        ".Mounts",
+    )
+    template = "[" + ",".join("{{json " + field + "}}" for field in fields) + "]"
+    result = docker(["container", "inspect", "--format", template, "halostrix-code-fim"], check=False)
+    if result.returncode:
+        return None
+    pid, role, image, executable, args, privileged, devices, requests, rules, mounts = json.loads(result.stdout)
+    if (
+        type(pid) is int and pid > 0
+        and role == "code-fim"
+        and re.fullmatch(r"ghcr\.io/ggml-org/llama\.cpp@sha256:[0-9a-f]{64}", image)
+        and executable == "/app/llama-server"
+        and args.count("--n-gpu-layers") == 1
+        and args[args.index("--n-gpu-layers") + 1:][:1] == ["0"]
+        and not (privileged or devices or requests or rules)
+        and len(mounts) == 1
+        and mounts[0]["Type"] == "bind"
+        and mounts[0]["Destination"] == "/model.gguf"
+        and not mounts[0]["RW"]
+    ):
+        return pid
+    return None
+
+
 def require_halo():
     cpu = Path("/proc/cpuinfo").read_text()
     if not re.search(r"Ryzen AI MAX", cpu, re.IGNORECASE):
@@ -177,8 +236,9 @@ def require_halo():
         except (FileNotFoundError, PermissionError, ProcessLookupError):
             continue
         if name in {"llama-server", "flash_serve", "vllm", "lemond"}:
-            active.append(name)
-    if active:
+            active.append((int(process.name), name))
+    cpu_pid = code_fim_cpu_pid() if any(name == "llama-server" for _, name in active) else None
+    if any((pid, name) != (cpu_pid, "llama-server") for pid, name in active):
         raise ValueError("Existing inference service detected; drain and stop it explicitly before activation")
 
 
@@ -304,6 +364,7 @@ def main():
     parser.add_argument("name")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--manual", action="store_true")
     arguments = parser.parse_args()
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,47}", arguments.name):
         raise ValueError("Invalid profile identifier")
@@ -313,6 +374,10 @@ def main():
     profiles = load_profiles(arguments.config)
     if arguments.name not in profiles:
         raise ValueError("Profile is not enabled")
+    if arguments.manual:
+        if profiles[arguments.name]["kind"] != "halogen":
+            raise ValueError("Manual activation is available for Halogen")
+        consume_halogen_permit()
     return start(arguments.name, profiles[arguments.name], arguments.port)
 
 

@@ -17,12 +17,17 @@ No sobrescribe esta cronología histórica; cold boot, soak y N=2/N=4 siguen
 pendientes. La configuración privada no forma parte de la distribución.
 
 **Actualización separada, 2026-11-09:** Halogen 0.20.0 está en servicio en el Halo
-con visión, tres modelos en NPU, contexto de 128k y gateway llama-swap v271; lo
+con visión, cuatro modelos en NPU (incluido `qwen3.5-2b` para generación desde el 19 de noviembre), contexto de 128k y gateway llama-swap v271; lo
 detalla la [validación de Halogen 0.20.0](validacion-halogen-0.20.md). Gufo y Laya
 se retiraron del gateway y del panel. El [mantenimiento semanal](mantenimiento-semanal-halo.md)
 (domingos a las 20:00) actualiza el sistema y reinicia, sin tocar las imágenes Docker.
 Estas entradas son documentación fechada, no monitorización; no sobrescriben la
 cronología histórica.
+
+**Actualización del 4 al 7 de diciembre de 2026.** El
+[despliegue de Gufo](despliegue-gufo-qwen4-inkling.md) verificó la precarga
+conjunta de Qwen4 e Inkling con 96 GiB de GTT. code-fim se sirve en CPU.
+Halogen queda disponible con carga manual desde Halo Control.
 
 ## Inventario público disponible
 
@@ -82,7 +87,7 @@ autenticación para producir este resumen.
    descarga/opciones, no una historia completa de cargas.
 3. Precedencia global/modelo/request, flags duplicados y archivo exacto de
    persistencia por modelo.
-4. Cold boot y precarga automática de residentes.
+4. Cold boot y precarga automática de residentes (el gateway de Halogen precarga `flash-halogen` desde el 19 de noviembre; probado reiniciando el gateway, no con un arranque en frío completo).
 5. TLS, autenticación/proxy y política de exposición.
 6. Concurrencia N=1/N=2/N=4, soak, cancelación y presión de memoria.
 7. Fine-tuning LLM real en ambos workspaces y convivencia con inferencia.

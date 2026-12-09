@@ -360,12 +360,11 @@ def execute(action):
         unit("start", "gateway")
         ready()
     if action in ("halogen-load", "switch-text"):
-        result = http("/v1/chat/completions", {"model": config()["model"], "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 8, "stream": False}, timeout=1200)
-        if not isinstance(result, dict) or not result.get("choices"):
-            raise RuntimeError("Halogen inference probe failed")
+        model_catalog.launch(sys.modules[__name__], 'catalog-halogen')
     if action == "halogen-unload":
         if inflight():
             raise RuntimeError("Gateway busy; refusing unload")
+        model_catalog.runtime.halogen_permit_path().unlink(missing_ok=True)
         http("/api/models/unload/" + urllib.parse.quote(config()["model"], safe=""), {})
     if action in ("comfyui-start", "switch-images"):
         if unit_state("gateway") not in ("inactive", "failed"):

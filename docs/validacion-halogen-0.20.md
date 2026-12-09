@@ -10,6 +10,10 @@ Las direcciones, usuarios y rutas privadas se sustituyen por placeholders
 (`<GATEWAY>`, `<DATA>`). Los números son mediciones de esa sesión; no son un
 benchmark publicado ni un compromiso de rendimiento.
 
+En diciembre cambió el modo de arranque. Consulta el
+[despliegue de Gufo](despliegue-gufo-qwen4-inkling.md) para la precarga conjunta
+de Qwen4 e Inkling y la carga manual de Halogen.
+
 ## 1. Resumen
 
 | Punto | Resultado |
@@ -17,12 +21,12 @@ benchmark publicado ni un compromiso de rendimiento.
 | Versión | Halogen **0.20.0** (API y motor coinciden en `/health`). Antes: 0.11.3 |
 | Checkpoint | `qwen38-flash-next-v2.hgn` (62.11 GiB) con ngram y MTP. El `w4b` anterior se conserva en disco |
 | Visión | **Activa**: sidecar `qwen38-flash-next-vision.hgn` (857 MiB). Probada con imágenes sintéticas azul y roja |
-| NPU | Activo: `decider-0.8b`, `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` en `/dev/accel/accel0`, con el reloj de GPU fijado a 2000 MHz |
+| NPU | Activo: `decider-0.8b`, `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` y, desde el 19 de noviembre, `qwen3.5-2b` (sección 5.5) en `/dev/accel/accel0`, con el reloj de GPU fijado a 2000 MHz |
 | Arranque en frío | Motor escuchando a los 34 s; primera petición de texto a los 17 s tras reiniciar |
 | Concurrencia | 8 slots sobre un pool de 1 048 576 posiciones. 8 peticiones simultáneas correctas |
 | Contexto 128k | 8 peticiones de 128 949 tokens de prompt terminaron bien; prefill serializado a ~68 s cada una |
 | Decode | 57 tok/s con un flujo de 128k solo; ~16 tok/s por flujo con 8 flujos cortos |
-| Gateway | llama-swap **v271** (antes v255), sin `apiKeys` por ser LAN de uso exclusivo |
+| Gateway | llama-swap **v271** (antes v255), sin `apiKeys` por ser LAN de uso exclusivo. Desde el 19 de noviembre precarga `flash-halogen` al arrancar (sección 4.3) |
 | Endpoints | Todos los de Halogen accesibles, por el gateway y por `/upstream/flash-halogen/…` (sección 4.3) |
 | Panel `halo-control` | Sin gufo ni laya; catálogo con Halogen y los peers del NPU (sección 4.4) |
 | GTT | Sin cambios: 61.73 GiB. No ha sido necesario para esta versión (sección 6) |
@@ -69,7 +73,7 @@ Winnow y Ollaya no se han tocado en esta limpieza. Sus tests siguen en el repo.
 | `halogen_checkpoint` | `qwen38-flash-next-v2.hgn` |
 | `halogen_vision` | `qwen38-flash-next-vision.hgn` |
 | `halogen_tokenizer` | `tokenizer` |
-| `npu_models` | `decider-0.8b`, `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` |
+| `npu_models` | `decider-0.8b`, `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b`, `qwen3.5-2b` (añadido el 2026-11-19) |
 | `context` / `output` | 131072 / 8192 |
 | `slots` / `kv_pool` / `halogen_max_tok` | 8 / 1048576 / 16384 |
 
@@ -104,6 +108,13 @@ Configuración en `<DATA>/gateway-coder-halogen-noauth.yaml`:
 - Modelo local `flash-halogen` con alias `halogen-qwen3.8-flash-next`, `concurrencyLimit: 8`, y grupo `gpu` con `swap` y `exclusive` solo para Halogen.
 - Peer `halogen-npu` apuntando a `127.0.0.1:18100`, con los tres modelos del NPU. Sustituye a los procesos auxiliares que usábamos antes.
 - Sin `apiKeys`: la red es LAN de uso exclusivo.
+- Desde el 2026-11-19, `hooks.on_startup.preload: [flash-halogen]`: al arrancar el gateway
+  (también tras un reinicio del Halo) se carga Halogen con sus modelos del NPU, sin esperar a
+  la primera petición. Tarda ~25 s hasta `ready`. Llama-swap registra
+  `failed to preload model flash-halogen: status 404` porque, tras el health check en
+  `/health`, hace una petición de calentamiento a `/`, que Halogen no sirve. El modelo queda
+  cargado y en estado `ready`; el error es solo del calentamiento. Backup previo:
+  `gateway-coder-halogen-noauth.yaml.bak-preload-20261119-144542`.
 
 Salida real de `GET /v1/models` del gateway:
 
@@ -112,6 +123,7 @@ flash-halogen
 halogen-npu/decider-0.8b
 halogen-npu/qwen3-embedding-0.6b
 halogen-npu/qwen3-reranker-0.6b
+halogen-npu/qwen3.5-2b          (desde el 2026-11-19)
 ```
 
 Los modelos del NPU también responden sin prefijo mientras no haya ambigüedad. El alias no aparece en la lista: llama-swap no lista aliases.
@@ -204,6 +216,42 @@ Reinicio de Halogen con el código de `a9f2c17`, arranque en frío:
 | Peer NPU `decider-0.8b` con `json_schema` | 200 |
 | Peer NPU `qwen3-embedding-0.6b` | 200 |
 
+### 5.5. Activación de `qwen3.5-2b` en el NPU (2026-11-19)
+
+Modelo de generación de texto pequeño para sugerencias, en el NPU y dentro del mismo
+contenedor de Halogen, así que arranca y para con `flash-halogen`.
+
+- **Origen:** entrada `qwen3.5-2b` del catálogo de la imagen 0.20.0
+  (`/opt/halogen/npu/models.txt`): `task=generate`, licencia apache-2.0, repositorio
+  `peonist-ai/halogen-npu-qwen3.5-2b@5bd5c985211e37fc204ea98ba992d7afc8a037f7`,
+  fuente `Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc`.
+- **Descarga:** `hf download` con esa revisión, ejecutado dentro de la misma imagen, a
+  `~/halogen-models/npu/qwen3.5-2b/` (3.5 GiB). Los 9 ficheros del catálogo coinciden en
+  tamaño y sha256, y el motor los vuelve a comprobar al arrancar
+  (`qwen3.5-2b: 9 files checked against this image's record`).
+- **Configuración:** añadido a `npu_models` del perfil `flash-halogen` y a la lista del
+  peer `halogen-npu` del gateway. Se hizo con el gateway parado, sin peticiones en curso,
+  con backups `.bak-qwen35-20261119-142533` de ambos ficheros y validando el perfil con
+  `runtime.py` antes de arrancar.
+- **Límites que anuncia el motor:** prompt de hasta 16 385 tokens y prompt más respuesta de
+  hasta 18 432. Las peticiones al NPU comparten una cola de 64 pasadas.
+- **Memoria:** el motor anuncia ahora hasta ~7.6 GiB de host para los modelos del NPU
+  (antes ~4.2) y 20.0 GiB libres para el resto del sistema tras el arranque (antes 20.5).
+
+| Prueba (por el gateway) | Resultado |
+| --- | --- |
+| `GET /v1/models` | Lista `halogen-npu/qwen3.5-2b` |
+| `chat/completions` con `halogen-npu/qwen3.5-2b` y con `qwen3.5-2b` | 200, `finish_reason: stop`, sin `reasoning_content` |
+| Respuesta corta (29 tokens de prompt, 14 de salida) | 0.7–1.6 s de pared |
+| Respuesta de 300 tokens | 8.0 s de pared, ~37 tok/s incluyendo prefill |
+| `flash-halogen` y `qwen3-embedding-0.6b` tras el cambio | 200 |
+
+Mediciones de una sola petición, sin carga en Flash. No se ha medido la calidad de las
+sugerencias ni el rendimiento con Flash y el NPU ocupados a la vez.
+
+**Rollback:** parar `llama-swap.service`, restaurar los dos backups y arrancarlo. La carpeta
+del modelo puede quedarse en disco.
+
 ## 6. GTT y memoria
 
 - GTT del Halo: 61.73 GiB (`ttm.pages_limit` por defecto). No se ha cambiado.
@@ -235,6 +283,8 @@ Reinicio de Halogen con el código de `a9f2c17`, arranque en frío:
 9. **`HALOGEN_CACHE_ENTRIES`:** reducirlo podría evitar la expulsión de la séptima u octava petición de 128k. No probado.
 10. **Coexistencia GPU+NPU bajo carga sostenida:** el reloj de GPU está fijado, pero no se ha medido con Flash y NPU a la vez.
 11. **Visión:** solo probada con imágenes sintéticas de un color. No medida con fotos ni con texto en imagen.
+12. **`qwen3.5-2b`:** calidad de las sugerencias y latencia con Flash ocupado, sin medir (sección 5.5).
+13. **Precarga tras un reinicio real del Halo:** probada al reiniciar el gateway, no en un arranque en frío del sistema. El 404 del calentamiento de llama-swap es esperado.
 
 ## 9. Procedimiento de rollback
 

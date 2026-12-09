@@ -13,38 +13,33 @@ Resumen y Servicios IA separan dos niveles:
 - **Stacks de servicios IA:** llama-swap, ComfyUI, Unsloth Studio y LLaMA-Factory.
   Sus controles operan servicios/interfaces. El antiguo ON graceful de Halogen
   está ahora en llama-swap y sigue significando volver desde ComfyUI y cargar Halogen.
-- **Catálogo de modelos:** Qwen3.8-Flash-Next (motor Halogen). Los modelos del NPU se sirven como peers de llama-swap hacia Halogen y aparecen en el catálogo sin carga propia.
+- **Catálogo de modelos.** Qwen4 e Inkling comparten la GPU. Halogen usa la
+  GPU en exclusiva y se carga desde el panel. code-fim usa CPU. El catálogo
+  muestra el estado que reporta llama-swap y ofrece **Cargar** y **Descargar**
+  para cada perfil configurado.
 
-Marca **Seleccionar Halogen** y pulsa **Arrancar selección compatible**, o cárgalo directamente. La carga se confirma con una petición real de inferencia antes de darla por buena. No se inicia otro gateway ni se detienen ComfyUI/Studio/Factory implícitamente: primero hay que liberar ese stack y arrancar llama-swap. El preflight vuelve a comprobar actividad, propiedad y configuración.
+Consulta los [perfiles, pruebas y configuración del Halo](../../docs/despliegue-gufo-qwen4-inkling.md).
+El panel comprueba que el gateway esté libre antes de cambiar la residencia
+y confirma la carga con una petición real. La descarga de Qwen4, Inkling o
+code-fim conserva el alias para peticiones posteriores.
 
-La combinación no es una transacción atómica: un fallo puede dejar un modelo
-cargado y el trabajo lo indica. No hay rollback automático ni reserva frente a
-peticiones de clientes externos; coordinar tráfico. Descargar conserva el alias
-para futuras peticiones. Los locks/routing previenen colisiones gestionadas,
-pero no garantizan memoria suficiente ni aíslan otros procesos GPU del operador.
+**Cargar Halogen** descarga los modelos GPU residentes y autoriza un único
+arranque. Las peticiones de inferencia y a los peers NPU requieren que Halogen
+esté cargado. **ON graceful** también es una acción explícita del panel que
+vuelve de ComfyUI a Halogen. El arranque ordinario de llama-swap precarga los
+dos modelos Gufo.
 
 ### Metadatos y unidades
 
-Contexto, salida, slots y pool se leen del perfil que usa el gateway, no de la
-configuración histórica. Pesos son tamaños de los archivos presentes, sin cargar
-los modelos. No se publican rutas privadas, comandos ni credenciales.
+La tarjeta toma el contexto y los slots del perfil activo. Halogen muestra
+también el límite de salida, el pool KV compartido y el tamaño verificado de
+sus pesos. Los tamaños de disco y los contadores de RAM/GTT se interpretan
+por separado en UMA. La residencia se obtiene del gateway. La comprobación
+de carga usa inferencia real.
 
-| Modelo | Contexto configurado observado | Slots | Parámetros | Pesos contabilizados |
-| --- | --- | --- | --- | --- |
-| Flash-Next / Halogen | 131072 | 4 | No verificados; no se infieren del tamaño | HGN + overlay |
-
-**B = mil millones**, no billones españoles. Los pesos no incluyen tokenizer ni imagen Docker.
-
-La suma de pesos seleccionados es **disco**, no un presupuesto de RAM/GPU:
-faltan KV, activaciones, buffers y cachés. No sumar RAM y GTT sobre UMA. El pool
-Halogen se comparte entre slots. Parámetros desconocidos se muestran como tales,
-no se inventan. El estado de contenedor cargado tampoco garantiza inferencia lista.
-
-Pruebas: backend rechaza selección incompatible, gateway ocupado, estado desconocido
-y stacks ajenos; valida orden de carga y fallo parcial. Playwright comprueba cuatro
-servicios, tres modelos, pares compatibles, metadatos y responsive. No se repite
-inferencia GPU para probar el diseño ni se interrumpe ComfyUI durante el despliegue.
-Las pruebas GPU anteriores se documentan por separado en las guías de modelos.
+Las pruebas de backend cubren el routing compartido, el gateway ocupado y la
+autorización manual. Playwright prueba con fixtures el estado y los controles
+por alias. El despliegue enlazado registra las comprobaciones en el Halo.
 
 ## Estado y límites
 

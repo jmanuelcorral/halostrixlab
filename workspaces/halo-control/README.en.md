@@ -13,43 +13,31 @@ Overview and AI Services separate two levels:
 - **Service stacks:** llama-swap, ComfyUI, Unsloth Studio and LLaMA-Factory.
   Controls manage services/interfaces. Halogen's former ON graceful is now on
   llama-swap and still means returning from ComfyUI and loading Halogen.
-- **Model catalog:** Qwen3.8-Flash-Next (Halogen engine). The NPU models are served as llama-swap
-  peers of Halogen and listed in the catalog without a separate load.
+- **Model catalog.** Qwen4 and Inkling share the GPU. Halogen uses it
+  exclusively and is activated in the panel. code-fim uses CPU. The catalog
+  shows the gateway-reported state and offers load and unload actions for
+  each configured profile.
 
-Select Halogen and press **Arrancar selección compatible**, or load it directly. The load is
-confirmed by a real inference request before it is reported as successful. No second gateway is
-created and ComfyUI/Studio/Factory are not implicitly stopped: release that stack explicitly and
-start llama-swap first. Preflight rechecks activity, ownership and configuration.
+See the [Halo profiles, tests and configuration](../../docs/en/gufo-qwen4-inkling-deployment.md).
+The panel requires an idle gateway before changing model residency and
+verifies a load via real inference. Unloading Qwen4, Inkling or code-fim
+keeps the alias available for future requests.
 
-The pair is not an atomic transaction: failure may leave a model loaded, with an
-explicit job error. No automatic rollback or admission reservation against external
-clients is provided; coordinate traffic. Unloading retains aliases for future
-requests. Managed locks/routing prevent managed collisions, not memory exhaustion
-or unmanaged GPU activity by the operator.
+**Cargar Halogen** unloads the GPU residents and authorizes one start.
+Inference and NPU peer requests require a running Halogen backend.
+**ON graceful** is also an explicit panel action that returns from ComfyUI
+to Halogen. Normal llama-swap startup preloads both Gufo models.
 
 ### Metadata and units
 
-Context, output, slots and KV pool follow the profile referenced by the gateway,
-not historical configuration. Weight sizes come from current file metadata without
-loading models. Private paths, commands and credentials are not exposed.
+The card reads context and slots from the active profile. Halogen also shows
+its output limit, shared KV pool and verified weight size. Disk size and
+RAM/GTT counters are interpreted separately on UMA. The gateway reports
+residency. A real request verifies that a load can serve inference.
 
-| Model | Observed configured context | Slots | Parameters | Counted weights |
-| --- | --- | --- | --- | --- |
-| Flash-Next / Halogen | 131072 | 4 | Unverified, not inferred from size | HGN + overlay |
-
-B means billion (10^9), not the Spanish 10^12 billón.
-Weight totals exclude tokenizer and Docker image.
-
-Selected weight totals describe **disk**, not RAM/GPU demand: KV, activations,
-buffers and caches are additional. Do not add RAM and GTT counters on UMA. Halogen
-KV pool is shared across slots. Unknown parameters remain unknown. Container
-presence does not itself prove inference readiness.
-
-Backend tests cover conflicting pairs, busy gateway, unknown states, other stacks,
-load order and partial failures. Browser tests cover four services, three models,
-compatible pairs, metadata and responsive layouts. GPU inference was not rerun
-merely to test UI changes; ComfyUI is not interrupted during deployment. Historical
-GPU trials remain separate in the model guides.
+Backend tests cover shared routing, a busy gateway and manual authorization.
+Playwright uses fixtures to test state and actions per alias. The linked
+deployment report records the live Halo checks.
 
 ## Delivery status, consolidated 2026-09-23
 

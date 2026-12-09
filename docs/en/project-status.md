@@ -15,12 +15,17 @@ chronology below. Cold boot, soak and N=2/N=4 remain pending; private deployment
 configuration is not distributed with the repository.
 
 **Separate November 9 update:** Halogen 0.20.0 is in service on the Halo with
-vision, three NPU-hosted models, 128k context and llama-swap gateway v271; see the
+vision, four NPU-hosted models (including `qwen3.5-2b` for generation since November 19), 128k context and llama-swap gateway v271; see the
 [Halogen 0.20.0 validation](validation-halogen-0.20.md). Gufo and Laya were retired
 from the gateway and panel. The [weekly maintenance](weekly-maintenance.md) (Sundays
 at 20:00) updates the system and reboots without touching Docker images. These are
 dated documentation entries, not monitoring; they do not overwrite the historical
 chronology.
+
+**December 4–7, 2026 update.** The
+[Gufo deployment](gufo-qwen4-inkling-deployment.md) verified the joint Qwen4 and
+Inkling preload with 96 GiB GTT. code-fim serves autocomplete on CPU.
+Halogen is available through manual Halo Control activation.
 
 ## Public material
 
@@ -74,7 +79,7 @@ datasets, models, credentials or authentication databases were read.
 1. Cause/closure of the historical 403.
 2. Old-source contradiction between Qwen3.8 “loaded” and “never loaded”.
 3. Full global/model/request precedence, duplicate flags and per-model storage.
-4. Cold boot and automatic preload.
+4. Cold boot and automatic preload (the Halogen gateway preloads `flash-halogen` since November 19; checked by a gateway restart, not a full cold boot).
 5. TLS, authentication/proxy and exposure policy.
 6. N=1/N=2/N=4 concurrency, soak, cancellation and memory pressure.
 7. Real LLM fine-tuning and coexistence with inference.

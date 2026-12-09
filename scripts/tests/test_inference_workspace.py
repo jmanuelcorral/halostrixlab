@@ -266,6 +266,39 @@ class InferenceTests(unittest.TestCase):
                                 env=environment, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_manual_halogen_permit_is_single_use_and_removed_on_exit(self):
+        directory = self.root / "manual-start"
+        directory.mkdir(mode=0o700)
+        with patch.object(runtime, "DATA", directory):
+            with self.assertRaisesRegex(ValueError, "manual activation"):
+                runtime.consume_halogen_permit()
+            with runtime.permit_halogen_start():
+                runtime.consume_halogen_permit()
+                with self.assertRaisesRegex(ValueError, "manual activation"):
+                    runtime.consume_halogen_permit()
+            with runtime.permit_halogen_start():
+                self.assertTrue(runtime.halogen_permit_path().exists())
+            self.assertFalse(runtime.halogen_permit_path().exists())
+
+    def test_code_fim_cpu_exemption_requires_verified_container(self):
+        state = [
+            123, "code-fim", "ghcr.io/ggml-org/llama.cpp@sha256:" + "a" * 64,
+            "/app/llama-server", ["--n-gpu-layers", "0"], False, [], None, None,
+            [{"Type": "bind", "Destination": "/model.gguf", "RW": False}],
+        ]
+        with patch.object(runtime, "docker") as inspect:
+            inspect.return_value = subprocess.CompletedProcess([], 0, json.dumps(state))
+            self.assertEqual(runtime.code_fim_cpu_pid(), 123)
+            for index, value in (
+                (0, 0), (1, "other"), (4, ["--n-gpu-layers", "1"]), (5, True),
+                (6, [{"PathOnHost": "/dev/kfd"}]), (7, [{}]), (8, ["c 226:* rwm"]),
+            ):
+                with self.subTest(field=index):
+                    changed = state.copy()
+                    changed[index] = value
+                    inspect.return_value.stdout = json.dumps(changed)
+                    self.assertIsNone(runtime.code_fim_cpu_pid())
+
     def test_start_refuses_busy_lease_before_docker(self):
         import fcntl
         directory = self.root / "lease"

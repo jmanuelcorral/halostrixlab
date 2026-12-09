@@ -1,6 +1,7 @@
 # Cockpit, llama-swap and independent Docker runtimes
 
 [Spanish operational guide](README.md) |
+[December Halo deployment](../../docs/en/gufo-qwen4-inkling-deployment.md) |
 [Architecture research](../../docs/en/docker-toolboxes-halogen.md) |
 Laya CPU alongside Halogen |
 Testing Laya |
@@ -8,7 +9,7 @@ Gufo Qwen3.8-27B live trial |
 [Winnow-12B on Ollaya CPU](OLLAYA.en.md) |
 [Professional headshot from your photo](PORTRAIT.en.md)
 
-**Dated status, 2026-09-17:** [actual Halo deployment](../../docs/en/halogen-128k-deployment.md)
+**Dated historical status, 2026-09-17:** [actual Halo deployment](../../docs/en/halogen-128k-deployment.md)
 validated Halogen W4B Quality 128K under a persistent user llama-swap service.
 Lemonade is disabled; Coder Vulkan was tested and removed from serving without
 deleting its weights. Cold boot, soak and parallel slots remain pending.
@@ -71,7 +72,9 @@ bash workspaces/inference/start.sh
 ```
 
 Generated JSON is valid YAML and is checked using the real `llama-swap
--validate` command. No models preload. The gateway listens only on
+-validate` command. No models preload in this generated configuration; the
+separate Halogen gateway on the Halo preloads `flash-halogen` (see
+[Halogen 0.20.0 validation](../../docs/en/validation-halogen-0.20.md)). The gateway listens only on
 **127.0.0.1:18080**; its authenticated web UI is `/ui/`. Port 13305 remains
 untouched. Use an approved local tunnel for remote administration, not direct
 LAN exposure of port 18080.
